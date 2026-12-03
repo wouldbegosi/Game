@@ -39,6 +39,8 @@
   let storageOK = true;
   let lastLine = "";
   let busy = false;
+  let CBASE = "content/";  // 대본 폴더 (폴더 없이 올렸으면 "")
+  let ABASE = "assets/";   // 그림 폴더 (폴더 없이 올렸으면 "")
 
   /* ---------- 저장 ---------- */
   function freshArt() { return { pos: {}, order: {}, wrong: {} }; }
@@ -83,10 +85,15 @@
     }
   }
   async function fetchCSV(name, optional) {
-    const res = await fetch("content/" + name, { cache: "no-cache" });
+    let res = await fetch(CBASE + name, { cache: "no-cache" }).catch(() => null);
+    if ((!res || !res.ok) && CBASE) {
+      const flat = await fetch(name, { cache: "no-cache" }).catch(() => null);
+      if (flat && flat.ok) { CBASE = ""; res = flat; }
+    }
+    if (!res) res = { ok: false };
     if (!res.ok) {
       if (optional) return { head: [], rows: [], missing: true };
-      throw new Error(`content/${name} 파일을 찾을 수 없어요. index.html과 같은 위치에 content 폴더가 있는지, 그 안에 ${name}이 들어 있는지 확인해 주세요.`);
+      throw new Error(`${name} 파일을 찾을 수 없어요. index.html과 같은 위치나 그 옆 content 폴더 안에 ${name}이 있는지 확인해 주세요.`);
     }
     const rows = parseCSV(decode(await res.arrayBuffer()));
     if (!rows.length) return { head: [], rows: [] };
@@ -133,7 +140,8 @@
   async function loadContent() {
     let st, ss, qs, dl, ar, ag;
     try {
-      [st, ss, qs, dl] = await Promise.all(["settings.csv", "stages.csv", "questions.csv", "dialogue.csv"].map(n => fetchCSV(n)));
+      st = await fetchCSV("settings.csv");
+      [ss, qs, dl] = await Promise.all(["stages.csv", "questions.csv", "dialogue.csv"].map(n => fetchCSV(n)));
       [ar, ag] = await Promise.all([fetchCSV("articles.csv", true), fetchCSV("article_groups.csv", true)]);
     } catch (e) { problems.push(e.message); fatal = true; return; }
 
@@ -212,7 +220,7 @@
   /* ---------- 도우미 ---------- */
   const num = (k) => { const v = parseFloat(C.set[k]); return isNaN(v) ? parseFloat(DEFAULTS[k]) : v; };
   const yes = (k) => /^(예|네|y|yes|true|o)$/i.test((C.set[k] || "").trim());
-  const asset = (k) => "assets/" + encodeURI(C.set[k] || DEFAULTS[k] || "");
+  const asset = (k) => ABASE + encodeURI(C.set[k] || DEFAULTS[k] || "");
   const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])).replace(/\n/g, "<br>");
   const stageAt = (i) => C.stages[Math.min(i, C.stages.length - 1)];
   function vars(extra) { return Object.assign({ 선배이름: C.set.선배이름, 통과기준: num("통과기준평판"), 시작평판: num("시작평판") }, extra || {}); }
@@ -227,7 +235,7 @@
     if (pool.length > 1) pool = pool.filter(l => l.text !== lastLine);
     const pick = pool.length ? pool[Math.floor(Math.random() * pool.length)] : { text: FALLBACK[sit] || "", face: "" };
     lastLine = pick.text;
-    return { text: fill(pick.text.replace(/\\n/g, "\n"), v), face: pick.face ? "assets/" + encodeURI(pick.face) : "" };
+    return { text: fill(pick.text.replace(/\\n/g, "\n"), v), face: pick.face ? ABASE + encodeURI(pick.face) : "" };
   }
   function shuffle(a) {
     a = a.slice();
@@ -693,6 +701,12 @@
   async function boot() {
     load();
     await loadContent();
+    const probe = encodeURI(C.set.선배_기본 || DEFAULTS.선배_기본);
+    const inFolder = await fetch("assets/" + probe, { cache: "no-cache" }).then(r => r.ok).catch(() => false);
+    if (!inFolder) {
+      const flat = await fetch(probe, { cache: "no-cache" }).then(r => r.ok).catch(() => false);
+      if (flat) ABASE = "";
+    }
     if (C.set.배경이미지) $bg.style.backgroundImage = `url("${asset("배경이미지")}")`;
     if (fatal) {
       show(`<h1 class="heading">게임을 시작할 수 없어요</h1><ul class="err-list" style="text-align:left">${problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul>`);
@@ -702,7 +716,7 @@
     if (S.current && !C.stages.find(s => s.no === S.current.stage)) S.current = null;
     renderTitle();
     const files = new Set(Object.keys(DEFAULTS).filter(k => /이미지|엠블럼|사진$|선배_|아이콘_/.test(k) && C.set[k]).map(asset));
-    C.lines.forEach(l => { if (l.face) files.add("assets/" + encodeURI(l.face)); });
+    C.lines.forEach(l => { if (l.face) files.add(ABASE + encodeURI(l.face)); });
     files.forEach(src => { const i = new Image(); i.src = src; });
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
