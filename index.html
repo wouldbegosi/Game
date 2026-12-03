@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="내일은 사무관">
+<meta name="theme-color" content="#ffffff">
+<title>내일은 사무관</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="bg"></div>
+<main id="app" aria-live="polite">
+  <div class="screen"><p>불러오는 중…</p></div>
+</main>
+<div id="modal" class="hidden" role="dialog" aria-modal="true"></div>
+<input type="file" id="restoreInput" accept=".json,application/json" hidden>
+<script src="app.js"></script>
+</body>
+</html>
